@@ -50,7 +50,7 @@ Whatever the outcome, it is reported. A failed replication is a result.
 - [x] N3 `src/pockets.py` (exploratory): the aromatic excess sits on **exposed** residues (higher in 6/7 families incl. both new; perm p = 0.0001), not buried ones (p = 0.70)
 - [x] N4 Novelty write-up: `docs/FINAL_REPORT.md` (+ refs 21-24), PDF §5.8, `CONTEXT.md` 5b, `docs/PROJECT_REPORT.md`, notebook
 - [x] Final PDF restyled: Times New Roman, justified, black text (2026-11-24); whole pipeline and notebook re-checked, no failures
-- [x] Presentation walkthrough for the talk (`docs/PRESENTATION_GUIDE.md`, 2026-12-05); PDF version organised by the five evaluation areas with figures and 42 Q&A (`src/guide_pdf.py`, `docs/PRESENTATION_GUIDE.pdf`): talking points, scripts, figure guide, likely questions; numbers checked against `results/`
+- [x] Presentation walkthrough for the talk (`docs/PRESENTATION_GUIDE.md`, 2026-12-05); PDF version organised by the five evaluation areas (`src/guide_pdf.py`, `docs/PRESENTATION_GUIDE.pdf`); rewritten in plain language with a key-terms table, a what-you-see/how-to-read/what-it-means note under every figure, and 33 Q&A (24 to 17 pages): talking points, scripts, figure guide, likely questions; numbers checked against `results/`
 - [x] Workspace layout: `PLAN.md`, `CLAUDE.md`, notes in `docs/`
 
 ## Decisions

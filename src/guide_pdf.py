@@ -1,8 +1,9 @@
 """Build the presentation preparation guide as a PDF (docs/PRESENTATION_GUIDE.pdf).
 
-Organised around the five evaluation criteria: problem/dataset/questions, methodology,
-analysis of results, visualizations and delivery, and Q&A. Reuses the styles and
-figures of src.report_pdf. All numbers come from results/ and docs/FINAL_REPORT.md.
+Written in plain language for readers new to bioinformatics, but keeping the technical
+terms (each is explained in the key-terms table). Organised by the five evaluation areas:
+problem/dataset/questions, methodology, analysis of results (with each figure explained),
+visualizations and delivery, and Q&A. All numbers come from results/.
 
 Usage:
     python -m src.guide_pdf   (after the analysis modules and src.report_pdf)
@@ -14,21 +15,26 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import cm
 from reportlab.platypus import KeepTogether, PageBreak, SimpleDocTemplate, Spacer
 
-from src.report_pdf import BODY, FIG, P, ROOT, S, bullets, captioned, figure
+from src.report_pdf import BODY, FIG, P, ROOT, bullets, captioned, figure
 
 OUT = ROOT / "docs" / "PRESENTATION_GUIDE.pdf"
 
 
-def say(text: str) -> list:
-    """A 'what to say' script paragraph, shown in italics."""
-    return [P(f"<b>Say:</b> <i>{text}</i>")]
+def say(text: str):
+    return P(f"<b>Say:</b> <i>“{text}”</i>")
 
 
-def qa(items: list[tuple[str, str]]) -> list:
-    out = []
-    for i, (q, a) in enumerate(items, start=1):
-        out.append(KeepTogether([P(f"<b>Q{i}. {q}</b>", "p"), P(f"<b>A.</b> {a}", "p")]))
-    return out
+def fig(code: str, file: str, width: float, caption: str, see: str, read: str, means: str) -> list:
+    """A figure with three plain-language explanations underneath."""
+    return [figure(FIG / file, width, f"<b>Figure {code}.</b> {caption}"),
+            P(f"<b>What you see:</b> {see}"),
+            P(f"<b>How to read it:</b> {read}"),
+            P(f"<b>What it means:</b> {means}"),
+            Spacer(1, 4)]
+
+
+def qa(items: list[tuple[str, str]], start: int) -> list:
+    return [KeepTogether([P(f"<b>Q{i}. {q}</b>"), P(a)]) for i, (q, a) in enumerate(items, start=start)]
 
 
 def footer(canvas, doc) -> None:
@@ -40,643 +46,551 @@ def footer(canvas, doc) -> None:
 
 def build() -> list:
     s: list = []
+    # ------------------------------------------------------------------ cover
     s += [P("Presentation Preparation Guide", "title"),
           P("Molecular Signatures of Convergent Evolution: Comparative Sequence Analysis of "
             "Independently Evolved Luciferases", "sub"),
-          Spacer(1, 10),
-          P("This guide follows the five areas on which the professor will evaluate the talk. Every "
-            "number comes from the project's own result files and matches the final report "
-            "(docs/FINAL_REPORT.pdf). Nothing here is assumed: each method named was implemented, "
-            "and each result was produced by the code in <i>src/</i>.")]
-    s += captioned("Table 1. Evaluation areas and where they are covered.", [
-        ["Evaluation area", "Section", "Suggested talk time"],
-        ["1. Problem statement, dataset and research questions", "1", "3 min"],
-        ["2. Methodology", "2", "4 min"],
-        ["3. Analysis of results", "3", "6 min"],
-        ["4. Visualizations and delivery", "4 (the order in which to show each figure)", "woven into 1 to 3"],
-        ["5. Q&amp;A", "5 (42 prepared questions)", "after the talk"],
-    ], [8, 5.5, 3.5])
-    s += [Spacer(1, 6),
-          P("<b>Storyline in one breath.</b> Many organisms evolved the ability to make light, each time from "
-            "an unrelated protein. We asked whether those proteins also converged at the molecular level. "
-            "They did not converge in sequence, and their chemistry mostly follows ancestry. But a "
-            "pre-registered test of a pattern we had noticed gave a mixed verdict: hydrophobicity failed "
-            "and aromaticity held, mainly on the protein surface.")]
+          Spacer(1, 8),
+          P("This guide explains the project from the ground up, in plain words, so you can present and "
+            "defend it. Technical terms are kept, because the professor will expect them, and each one is "
+            "explained in Table 1. Every number comes from the project's result files."),
+          P("<b>The whole project in four sentences.</b> Many living things make light, and each group "
+            "evolved its light-making protein from a <i>different, unrelated</i> protein. We asked whether "
+            "these proteins became alike at the molecular level. They share no sequence, and their chemistry "
+            "mostly reflects their ancestors. One weak pattern survived a strict test: light-making proteins "
+            "carry slightly more aromatic amino acids than their non-glowing relatives, mostly on the "
+            "protein surface.")]
+    s += captioned("Table 1. Key terms in plain words (read this first).", [
+        ["Term", "Plain meaning"],
+        ["Luciferase / luciferin", "The enzyme that makes light / the small molecule it burns to make light"],
+        ["Photoprotein", "A light-making protein triggered by calcium (e.g. aequorin from jellyfish); not a classic luciferase"],
+        ["Convergent evolution", "Unrelated ancestors evolve the same function (like wings in birds and bats)"],
+        ["Parallel evolution", "The same ancestral protein family is turned into the same function twice, independently"],
+        ["Homology", "Two proteins are related by a common ancestor"],
+        ["Control", "A close non-glowing relative of a luciferase, from the same protein family"],
+        ["Sequence identity", "Percent of positions with the same amino acid after aligning two proteins"],
+        ["Global / local alignment", "Needleman-Wunsch lines up whole proteins; Smith-Waterman finds the best-matching piece"],
+        ["BLOSUM62", "A score table saying how likely one amino acid swaps for another"],
+        ["z-score (alignment)", "How far a real alignment score is above scores of shuffled (scrambled) sequences. "
+         "About 0 = no better than random; above 3 = probably real"],
+        ["BLAST, E-value", "Fast homology search; E-value = how many hits this good you would expect by pure chance"],
+        ["Motif (PROSITE)", "A short sequence pattern that marks a protein family"],
+        ["Tryptic peptide", "A piece left after the enzyme trypsin cuts a protein, as in mass spectrometry"],
+        ["GRAVY", "Average hydrophobicity (water-repelling). Negative = water-loving"],
+        ["Aromaticity", "Fraction of aromatic (ring-containing) amino acids: F, W, Y"],
+        ["pI", "Isoelectric point: the pH at which the protein has no net charge"],
+        ["PCA", "Squashes many features into 2 axes so similar proteins appear close together"],
+        ["Ward clustering, ARI", "Groups proteins automatically; ARI scores the match with true families (1 perfect, 0 chance)"],
+        ["Kruskal-Wallis", "Tests whether groups differ, using ranks (no normal-distribution assumption)"],
+        ["p-value", "How surprising the result would be if there were no real effect. Below 0.05 = significant"],
+        ["Sign test", "Counts how many families point the predicted way, like counting coin flips"],
+        ["Permutation test", "Shuffle the labels many times to see how often chance alone gives our result"],
+        ["Holm correction", "Adjusts p-values when testing several things, so we do not get lucky by testing a lot"],
+        ["Pre-registration", "Writing the prediction down before seeing the new data, so we cannot fit it afterwards"],
+        ["Pseudo-replication", "Counting related (non-independent) data points as if they were independent"],
+        ["AlphaFold, pLDDT", "AI that predicts 3D protein structure; pLDDT is its confidence (0-100, above 70 is reliable)"],
+        ["C-alpha burial", "Count of neighbouring atoms within 10 Å: many = buried in the core, few = on the surface"],
+    ], [4.2, 12.8])
 
     # ------------------------------------------------------------------ 1
-    s += [PageBreak(), P("1. Problem statement, dataset and research questions", "h1")]
-    s += [P("1.1 Domain, problem and motivation", "h2"),
+    s += [PageBreak(), P("1. Problem statement, dataset and research questions", "h1"),
+          P("1.1 The problem and why it matters", "h2"),
           *bullets([
-              "<b>Domain.</b> Comparative protein bioinformatics and molecular evolution.",
-              "<b>Background.</b> Bioluminescence (light made by living organisms) evolved independently many "
-              "times. In each case an enzyme called a <b>luciferase</b> oxidises a small molecule, a "
-              "<b>luciferin</b>, and light is released.",
-              "<b>The puzzle.</b> Different lineages recruited luciferases from unrelated protein families: "
-              "acyl-CoA synthetases in beetles, haloalkane dehalogenases in the sea pansy <i>Renilla</i>, "
-              "flavin monooxygenases in bacteria, calcium-binding EF-hand proteins in jellyfish, "
-              "a lipocalin-like protein in a deep-sea shrimp. Same function, different ancestors: "
-              "<b>convergent evolution</b>.",
-              "<b>Motivation.</b> If a shared molecular signature exists, it could help recognise unknown "
-              "luciferases and guide enzyme engineering. If none exists, nature found many unrelated "
-              "solutions to the same problem. Both answers are informative.",
-              "<b>Why proteins and not DNA.</b> Unrelated genes share nothing at DNA level, and function "
-              "lives in the protein. (The original proposal said 'shared DNA'; we changed it to protein "
-              "for this reason and recorded the decision.)",
+              "<b>Domain:</b> comparative protein bioinformatics and molecular evolution.",
+              "<b>Background:</b> bioluminescence (living light) evolved independently many times. Each time, "
+              "a <b>luciferase</b> enzyme oxidises a <b>luciferin</b> and light comes out.",
+              "<b>The puzzle:</b> each lineage built its luciferase from a different protein family. Beetles "
+              "used an acyl-CoA synthetase (ACS), <i>Renilla</i> (sea pansy) a haloalkane dehalogenase (HLD), "
+              "bacteria a flavin monooxygenase, jellyfish a calcium-binding EF-hand protein, a deep-sea shrimp a "
+              "lipocalin-like protein. Same job, different ancestors: <b>convergent evolution</b>.",
+              "<b>Motivation:</b> a shared signature could help find new luciferases or engineer brighter ones. "
+              "If there is none, that is also a finding: nature solved one problem in many unrelated ways.",
+              "<b>Why proteins, not DNA:</b> unrelated genes share nothing at DNA level, and the function lives "
+              "in the protein.",
           ]),
-          *say("Bioluminescence evolved independently dozens of times, and each time evolution turned a "
-               "different, unrelated protein into a light-making enzyme. They converged in function. "
-               "Our project asks whether they also converged in sequence or in chemistry.")]
+          say("Bioluminescence evolved independently dozens of times, each time from a different, unrelated "
+              "protein. They converged in function. We ask whether they also converged in sequence or chemistry.")]
 
-    s += [P("1.2 Research questions and hypotheses", "h2")]
-    s += captioned("Table 2. Research questions.", [
-        ["", "Question or hypothesis", "How tested"],
-        ["RQ1 / H1", "Do independent luminous families share any sequence, motif or peptide?",
-         "Alignment with shuffle z-scores, dot plots, BLAST, PROSITE scan, trypsin peptides, trees"],
-        ["RQ2", "Is a protein's chemistry set by ancestry or by being luminous?",
-         "PCA, Ward clustering with adjusted Rand index, Kruskal-Wallis"],
-        ["RQ3 / H2", "Does each luciferase differ from its own non-luminous relatives in the same "
-         "direction across families?", "Sign test and within-family permutation test (pre-registered)"],
-        ["RQ4 (exploratory)", "Do proteins that use the same luciferin (coelenterazine) converge in composition?",
-         "Exact test over all 210 four-family sets"],
-        ["RQ5 (exploratory)", "If there is a shift, is it in the core or on the surface?",
-         "AlphaFold models, C-alpha burial, permutation test"],
-    ], [2.6, 8, 6.4])
-    s += [P("<b>H0 for H2.</b> Properties are set by family ancestry, and the luciferase-minus-control "
-            "differences point in random directions.")]
+    s += [P("1.2 Research questions", "h2")]
+    s += captioned("Table 2. Research questions and how each was tested.", [
+        ["Question", "In plain words", "How we tested it"],
+        ["RQ1 (H1)", "Do unrelated light-making proteins share any sequence, motif or peptide? (We expect: no)",
+         "Alignment + z-scores, dot plots, BLAST, motif scan, trypsin peptides, trees"],
+        ["RQ2", "Is a protein's chemistry decided by its ancestors or by making light?",
+         "PCA, clustering (ARI), Kruskal-Wallis"],
+        ["RQ3 (H2)", "Is every luciferase shifted in the <i>same direction</i> away from its own non-glowing relatives?",
+         "Sign test and within-family permutation test, pre-registered"],
+        ["RQ4 (exploratory)", "Do proteins burning the same luciferin (coelenterazine) look alike?",
+         "Exact test over all 210 sets of 4 families"],
+        ["RQ5 (exploratory)", "If there is a shift, is it inside the protein or on its surface?",
+         "AlphaFold 3D models, burial, permutation test"],
+    ], [2.6, 8.2, 6.2])
+    s += [P("<b>Null hypothesis (H0) for H2:</b> properties are inherited from the family, and the luciferase-vs-"
+            "control differences point in random directions. \"Exploratory\" means the test was designed after "
+            "seeing earlier results, so it is a lead, not proof.")]
 
-    s += [P("1.3 Dataset", "h2"),
+    s += [P("1.3 The dataset", "h2"),
           *bullets([
-              "<b>Sources.</b> UniProt (76 proteins, the main source) and NCBI Protein (5 sequences not in "
-              "UniProt). Structures come from the AlphaFold Database.",
-              "<b>Size.</b> <b>81 proteins</b>: <b>62 luminous</b> in <b>10 families</b> (<b>11 independent "
-              "origins</b>, because the <i>Renilla</i>-type family contains two separate recruitments) and "
-              "<b>19 non-luminous controls</b> in 7 families.",
-              "<b>Structure.</b> <i>data/seeds.csv</i> is the single source of truth, one row per protein: "
-              "accession, source, family, role (luciferase or control), label, organism, flags and a "
-              "written reason for inclusion. <i>src/download.py</i> builds <i>data/curated/</i> from it; "
-              "<i>src/verify_data.py --live</i> re-checks every record against live UniProt.",
-              "<b>Features.</b> From each sequence: length, molecular weight, isoelectric point (pI), "
-              "GRAVY (mean hydrophobicity, Kyte-Doolittle), aromaticity (fraction of F, W, Y) and the "
-              "percentage of each of the 20 amino acids. Cross-family comparisons use composition-type "
-              "features (not length or weight, which mostly reflect domain architecture).",
+              "<b>Sources:</b> UniProt (76 proteins) and NCBI Protein (5). 3D models from the AlphaFold Database.",
+              "<b>Size: 81 proteins</b> = <b>62 light-making</b> proteins in <b>10 families</b> (<b>11 independent "
+              "origins</b>: the <i>Renilla</i>-type family holds two separate origins) + <b>19 non-glowing controls</b> "
+              "in 7 of the families.",
+              "<b>Structure:</b> one file, <i>data/seeds.csv</i>, lists every protein with its ID, source, family, "
+              "role (luciferase or control), organism and the <b>reason</b> it was included. The code downloads "
+              "from it and re-checks every record against live UniProt.",
+              "<b>Features computed for each protein:</b> length, weight, pI, GRAVY, aromaticity and the percentage "
+              "of each of the 20 amino acids. Across families we compare composition features, not length or "
+              "weight (size mostly reflects how many domains a protein has).",
           ])]
-    s += captioned("Table 3. The curated dataset.", [
-        ["Family", "Luminous", "Controls", "Ancestral family"],
-        ["Firefly", "8", "2 (Drosophila CG6178, Tenebrio luciferase-like)", "Acyl-CoA synthetase (ACS)"],
-        ["Click beetle", "4", "1 (non-luminous click beetle AbLL)", "ACS, independent origin"],
-        ["Renilla-type", "3 (2 Renilla, 1 brittle star)", "3 dehalogenases (LinB, DhaA, DafA)",
-         "Haloalkane dehalogenase, recruited twice"],
-        ["Bacterial LuxA", "10", "3 (SsuD)", "Luciferase-like monooxygenase"],
-        ["Fungal Luz", "9", "3 (Luz-domain proteins, non-luminous fungi)", "Luz family"],
-        ["Photoprotein (new)", "6", "4 (3 sarcoplasmic Ca-binding proteins, calmodulin)", "EF-hand"],
-        ["Oplophorus shrimp (new)", "1", "3 (fatty-acid-binding proteins)", "Lipocalin / calycin"],
-        ["Copepod", "10", "none", "Unique"],
-        ["Dinoflagellate", "8", "none", "Unique, three-domain enzyme"],
-        ["Ostracod", "3", "none", "Cypridinid"],
-        ["<b>Total</b>", "<b>62</b>", "<b>19</b>", "<b>11 independent origins</b>"],
-    ], [3.8, 3.2, 6, 4], bold_last=True)
-    s += [Spacer(1, 4), P("1.4 Preprocessing and curation rules", "h2"),
+    s += captioned("Table 3. The dataset.", [
+        ["Family", "Glowing", "Controls (non-glowing relatives)", "Ancestral protein family"],
+        ["Firefly", "8", "2 (fruit-fly CG6178, mealworm luciferase-like)", "ACS"],
+        ["Click beetle", "4", "1 (non-glowing click beetle AbLL)", "ACS, separate origin from fireflies"],
+        ["Renilla-type", "3 (2 Renilla, 1 brittle star)", "3 dehalogenases", "HLD, recruited twice"],
+        ["Bacterial LuxA", "10", "3 (SsuD)", "Flavin monooxygenase"],
+        ["Fungal Luz", "9", "3 (Luz proteins of non-glowing fungi)", "Luz family"],
+        ["Photoprotein (new)", "6", "4 (3 calcium-binding proteins, calmodulin)", "EF-hand"],
+        ["Oplophorus shrimp (new)", "1", "3 (fatty-acid-binding proteins)", "Lipocalin-like"],
+        ["Copepod / Dinoflagellate / Ostracod", "10 / 8 / 3", "none available", "Unique families"],
+        ["<b>Total</b>", "<b>62</b>", "<b>19</b>", "<b>11 origins</b>"],
+    ], [4.4, 3, 5.6, 4], bold_last=True)
+    s += [P("<b>Preprocessing (cleaning) rules.</b>"),
           *bullets([
-              "Functional evidence of light production is required for every luminous protein.",
-              "Sequences must be complete. A few near-complete clones and 3 mature-chain controls (no "
-              "initiator Met) are kept and flagged <i>allow_partial</i>.",
-              "Within a family, no two sequences may be 97% identical or more, so near-duplicates do not "
-              "inflate the statistics.",
-              "Reviewed (Swiss-Prot) entries are preferred. Every record is versioned and hashed.",
-              "Controls for the two new families were chosen by a fixed rule (reviewed, same superfamily, "
-              "one per phylum or order) <b>without looking at their properties</b>.",
-              "Analysis uses <i>data/curated/</i> only, never <i>data/raw/</i>.",
+              "Must have <b>experimental evidence</b> of making light; sequences must be <b>complete</b> (a few "
+              "near-complete ones are kept and flagged <i>allow_partial</i>).",
+              "No two sequences in a family may be <b>97% identical or more</b>, so near-copies do not inflate the counts.",
+              "Expert-reviewed (Swiss-Prot) entries preferred; every record versioned and checked.",
+              "Controls for the two new families were picked by a fixed rule <b>without looking at their properties</b>.",
           ]),
-          P("<b>Why this dataset suits the question.</b> (1) It covers many independent origins, which a "
-            "convergence question needs. (2) Seven families have matched non-luminous relatives, so each "
-            "luciferase can be compared with its own kin and inherited family traits cancel out. (3) It "
-            "is fully reproducible from one CSV."),
-          P("<b>Honest caveats.</b> Photoproteins are Ca<super>2+</super>-triggered, not classic turnover "
-            "enzymes, so every result is also reported without them. Oplophorus has a single luminous "
-            "sequence and distant controls. Copepod, dinoflagellate and ostracod have no controls. "
-            "Signal peptides were kept."),
-          *say("Our dataset has 81 proteins: 62 light-producing proteins from 10 families, covering 11 "
-               "independent origins, plus 19 non-luminous relatives. The relatives matter most. For "
-               "example, firefly luciferase is compared with a fruit-fly enzyme from the same family, so "
-               "we separate what a protein inherited from what is associated with making light.")]
+          P("<b>Why this dataset fits:</b> it spans many independent origins, and 7 families have matched "
+            "relatives. Comparing a luciferase with its own relative cancels out everything inherited from the "
+            "family; whatever difference is left may relate to making light. <b>Weak spots</b> (say them "
+            "yourself): photoproteins are calcium-triggered, not classic luciferases, so results are also shown "
+            "without them; the shrimp family has only one glowing protein; three families have no controls; "
+            "signal peptides were kept."),
+          say("We have 81 proteins: 62 light-making proteins from 10 families and 11 origins, plus 19 non-glowing "
+              "relatives. The relatives are the key: comparing each luciferase with its own relatives separates "
+              "what it inherited from what is linked to making light.")]
 
     # ------------------------------------------------------------------ 2
     s += [PageBreak(), P("2. Methodology", "h1"),
-          P("The pipeline (report Figure 1) runs from public databases to curated dataset, then five parallel analyses "
-            "(sequence, homology search, motifs and peptides, properties, structure), which feed the "
-            "statistical tests. Stages connect through shared files: <i>seeds.csv</i> feeds "
-            "<i>features.csv</i> and the alignment tables; those feed clustering, trees and the "
-            "convergence tests; AlphaFold models feed the burial analysis."),
-          P("Environment: Python 3.13, Biopython 1.86, pandas, NumPy, SciPy, Matplotlib, scikit-learn, "
-            "local BLAST+ 2.17.0. The whole pipeline re-runs from one notebook with zero errors.")]
-    s += captioned("Table 4. Pipeline, algorithms and the reason for each.", [
-        ["Step", "Module", "What it does and how", "Why we used it"],
-        ["E1 Properties", "features.py",
-         "Biopython ProtParam: GRAVY (Kyte-Doolittle mean), pI, aromaticity, 20 amino-acid %",
-         "Proteins can converge in composition even when sequences differ"],
-        ["E2 Pairwise similarity", "align.py",
-         "All 3,240 pairs. Global Needleman-Wunsch identity; local Smith-Waterman score. BLOSUM62, gap "
-         "open -10, extend -0.5. z-score: shuffle sequence B 20 times, z = (score - mean) / SD",
-         "Identity alone misleads (random proteins reach about 20%); the z-score gives a chance baseline"],
-        ["E3 DP by hand", "align.py",
-         "Hand-coded Needleman-Wunsch table on HEAGAWGHEE vs PAWHEAE, gap -8; score -8 equals Biopython",
-         "Shows the algorithm is understood, not just called"],
-        ["E4 Dot plots", "dotplot.py",
-         "10-residue window slides over both sequences; dot where BLOSUM62 window score is 23 or more",
-         "Visual form of similarity: diagonal means homology"],
-        ["E5 BLAST", "blast.py",
-         "Local BLAST+ blastp all-vs-all, E below 10<super>-3</super>. Run in a temp folder because "
-         "BLAST cannot read paths with spaces",
-         "Most sensitive standard homology test, with calibrated E-values"],
-        ["E6 Trees", "phylo.py",
-         "Poisson distance d = -ln(1 - p), neighbour joining, <b>within families only</b>, rooted on the "
-         "most distant control (midpoint if none)",
-         "Checks the data behave sensibly; unrelated proteins cannot be aligned into one tree"],
-        ["E7 Motifs", "motifs.py",
-         "Every PROSITE pattern UniProt lists for the dataset is converted to a regex and scanned "
-         "against all proteins",
-         "A shared local motif would be a signature even if whole proteins differ (multiple pattern matching)"],
-        ["E8 Trypsin digest", "digest.py",
-         "Cut after K or R unless next is P; keep 6-30 aa; monoisotopic mass",
-         "Mass-spectrometry view: shared sequence implies shared peptides"],
-        ["E9 Clustering and tests", "analysis.py",
-         "23 standardized composition features; PCA; Ward linkage cut at 10 clusters vs family labels "
-         "(adjusted Rand index); Kruskal-Wallis; sign test",
-         "Does chemistry group by family or by function?"],
-        ["E10 AlphaFold", "structure.py", "Mean pLDDT per model from the AlphaFold DB API",
-         "Judges which predicted structures are reliable"],
-        ["E11 Pre-registered test", "convergence.py",
-         "Within-family label permutation (10,000, seed 1), Holm correction, robustness runs, calibration",
-         "Tests H2 without circular reasoning"],
-        ["E12 Substrate test", "convergence.py",
-         "Family centroids in standardized composition space; exact test over 210 four-family sets",
-         "Does the same luciferin shape composition?"],
-        ["E13 Surface vs core", "pockets.py",
-         "AlphaFold PDBs; C-alpha neighbours within 10 A; pLDDT 70 or more; median split per protein",
-         "Where in the 3D structure does any difference sit?"],
-    ], [2.6, 2.2, 7.2, 5])
+          P("Think of the pipeline as five ways of looking at the same 81 proteins: <b>sequence</b>, "
+            "<b>homology search</b>, <b>motifs and peptides</b>, <b>chemical properties</b> and <b>3D structure</b>. "
+            "The first three test RQ1; properties test RQ2 and RQ3; structure tests RQ5. Each stage writes files "
+            "that the next stage reads (e.g. <i>seeds.csv</i> to <i>features.csv</i> to the statistics). Everything "
+            "runs in Python 3.13 (Biopython, pandas, NumPy, SciPy, scikit-learn, Matplotlib) plus local BLAST+, "
+            "and re-runs from one notebook.")]
+    s += captioned("Table 4. The 13 experiments: what, how and why.", [
+        ["#", "Experiment and how it works", "Why we did it"],
+        ["E1", "<b>Properties</b> (ProtParam): GRAVY, pI, aromaticity, 20 amino-acid %",
+         "Proteins can share chemistry even when sequences differ"],
+        ["E2", "<b>Pairwise alignment</b> of all 3,240 pairs: global (Needleman-Wunsch) for identity, local "
+         "(Smith-Waterman) for a score. BLOSUM62; gap penalties -10 open, -0.5 extend. <b>z-score</b>: scramble "
+         "one protein 20 times, re-align, and see how far the real score is above the scrambled ones",
+         "Identity alone fools you: any two random proteins reach about 20%. The z-score tells chance from real"],
+        ["E3", "<b>Dynamic programming by hand</b>: filled the Needleman-Wunsch score table for HEAGAWGHEE vs "
+         "PAWHEAE; score -8, same as Biopython", "Shows we understand the algorithm, not just the library"],
+        ["E4", "<b>Dot plots</b>: slide a 10-letter window along both proteins; put a dot where they match well "
+         "(BLOSUM62 score 23 or more)", "A picture of similarity: a diagonal line means related"],
+        ["E5", "<b>BLAST</b>: every protein searched against all others; keep hits with E below 0.001",
+         "The standard, most sensitive homology test"],
+        ["E6", "<b>Trees</b>: neighbour joining on Poisson-corrected distance, <b>inside each family only</b>, "
+         "rooted on a control", "Checks the data make biological sense; unrelated proteins cannot share one tree"],
+        ["E7", "<b>Motif scan</b>: every PROSITE pattern known for these proteins turned into a search pattern "
+         "(regex) and run on all 81", "A shared short motif would be a signature even if whole proteins differ"],
+        ["E8", "<b>Trypsin digest</b>: cut after K or R (not before P), keep 6-30 letter pieces, compute mass",
+         "Mass-spectrometry view: shared sequence would give shared peptides"],
+        ["E9", "<b>Clustering and statistics</b>: PCA, Ward clustering into 10 groups vs true families (ARI), "
+         "Kruskal-Wallis, sign test", "Does chemistry group by family or by function?"],
+        ["E10", "<b>AlphaFold confidence</b> (pLDDT) for each predicted structure", "Know which 3D models to trust"],
+        ["E11", "<b>Pre-registered test</b> with a within-family permutation test (explained below)",
+         "Test RQ3 fairly, without fitting the data"],
+        ["E12", "<b>Substrate test</b>: are the 4 coelenterazine families closer in chemistry than random sets of 4?",
+         "Does the luciferin shape the protein?"],
+        ["E13", "<b>Surface vs core</b>: split each AlphaFold model into buried and exposed residues and compare",
+         "Where in the protein does any difference sit?"],
+    ], [1.1, 9.4, 6.5])
 
-    s += [P("2.1 Three design principles to state out loud", "h2"),
+    s += [P("2.1 Three rules that make the analysis fair", "h2"),
           *bullets([
-              "<b>Matched controls.</b> Each luciferase is compared with its own non-luminous relatives, "
-              "cancelling family-level traits.",
-              "<b>The family is the unit of evidence.</b> Proteins in one family share an ancestor and are "
-              "not independent. Counting ten firefly sequences as ten data points would be "
-              "<i>pseudo-replication</i>. So sign tests count families, and permutations shuffle labels "
-              "only inside families.",
-              "<b>Every claim has a chance baseline:</b> shuffle z-scores, BLAST E-values, permutation nulls.",
+              "<b>Compare like with like.</b> Each luciferase is compared with its own non-glowing relatives, so "
+              "family traits cancel out.",
+              "<b>Count families, not proteins.</b> Ten firefly luciferases share one ancestor, so they are one "
+              "piece of evidence, not ten. Counting them as ten is <b>pseudo-replication</b>.",
+              "<b>Always compare with chance.</b> Every similarity claim is measured against scrambled sequences "
+              "(z-score), chance hits (E-value) or shuffled labels (permutation).",
           ])]
 
-    s += [P("2.2 The novelty experiments in detail", "h2"),
-          P("<b>Pre-registration (E11).</b> In the first five families with controls, each luciferase was "
-            "less hydrophobic (lower GRAVY) and more aromatic than its controls. We found that pattern "
-            "after looking at the data, so testing it on the same data would be circular. We wrote the "
-            "prediction and the pass/fail rule into <i>PLAN.md</i> and committed it to git (commit "
-            "<i>d2978e2</i>) <b>before</b> downloading two new independent families, photoproteins and "
-            "the Oplophorus shrimp. The git timestamp is the proof."),
-          P("<b>Within-family permutation test, step by step.</b> (1) Standardize the feature across all "
-            "proteins. (2) For each family compute mean luciferase z minus mean control z, and add up "
-            "across families: the observed statistic. (3) Shuffle luciferase/control labels <b>only "
-            "inside each family</b>, recompute, and repeat 10,000 times (seed 1). (4) p = (shuffles at "
-            "least as extreme + 1) / 10,001, so it is never zero and the minimum is about 0.0001. A "
-            "family trait such as size moves with the family in every shuffle, so ancestry cannot create "
-            "a false signal."),
-          P("<b>Supporting checks.</b> Holm correction over the two predicted properties; robustness runs "
-            "(firefly and click beetle merged as one ACS origin, photoproteins excluded, leave-one-family-"
-            "out, original five only); calibration on 500 random features, of which 4% gave p below 0.05 "
-            "(about 5% expected), showing the test is not biased toward false positives."),
-          P("<b>Substrate test (E12, exploratory).</b> Four unrelated families all use coelenterazine: "
-            "Renilla-type, copepod, photoprotein, Oplophorus. Average each family's standardized "
-            "composition into a centroid, take the mean pairwise centroid distance among those four, and "
-            "compare with all C(10,4) = 210 possible four-family sets. Exact, with no random sampling."),
-          P("<b>Surface vs core (E13, exploratory).</b> For each residue of each AlphaFold model count the "
-            "other C-alpha atoms within 10 A. Keep residues with pLDDT 70 or more. Within each protein, "
-            "above the median count is 'buried' (core or pocket-lining) and the rest is 'exposed'. "
-            "Compare aromatic % and hydropathy between luciferases and controls with the same "
-            "permutation test, two-sided because this analysis was not predicted."),
-          *say("Our key experiment is a pre-registered test. We noticed a pattern, wrote the prediction "
-               "into git, and only then downloaded two new independent families. Our permutation test "
-               "shuffles labels only inside each family, so a family's inherited traits cannot fake a "
-               "signal, and we calibrated it on random features.")]
+    s += [P("2.2 The new (novelty) tests, explained simply", "h2"),
+          P("<b>Pre-registration (E11).</b> In our first 5 families, every luciferase was less hydrophobic and more "
+            "aromatic than its relatives. But we spotted this <i>after</i> looking, so testing it on the same data "
+            "would be circular. So we wrote the prediction into the project plan and committed it to git "
+            "(commit <i>d2978e2</i>) <b>before</b> downloading two new, independent families (photoproteins and "
+            "the Oplophorus shrimp). The git date proves the order."),
+          P("<b>Within-family permutation test (E11).</b> Imagine each family as a separate box of cards marked "
+            "\"glowing\" or \"control\". (1) Measure how different the glowing proteins are from the controls in "
+            "each box, in standard units (z-scores), and add up over the boxes. (2) Shuffle the cards <b>only "
+            "inside each box</b> and measure again. (3) Repeat 10,000 times (random seed 1, so it is reproducible). "
+            "(4) The p-value is the share of shuffles that look at least as extreme as the real data. Because cards "
+            "never move between boxes, family ancestry cannot fake a result."),
+          P("<b>Safety checks.</b> <b>Holm correction</b> for testing two properties. <b>Robustness</b>: re-run "
+            "with the two beetle families merged (they share an ancestor), without photoproteins, and leaving out "
+            "each family in turn. <b>Calibration</b>: on 500 random, meaningless features the test should say "
+            "\"significant\" about 5% of the time; it said 4%, so it is not biased."),
+          P("<b>Substrate test (E12).</b> Average each family's chemistry into one point (a centroid), measure the "
+            "distance between those points, and check whether the 4 coelenterazine families sit closer together "
+            "than every other possible set of 4 families (all 210 sets checked: an exact test)."),
+          P("<b>Surface vs core (E13).</b> In each AlphaFold model, count how many atoms surround each amino acid "
+            "(within 10 Å). Many neighbours = <b>buried</b> (core); few = <b>exposed</b> (surface); the "
+            "cut-off is each protein's median. Only confident residues (pLDDT 70 or more) are used. Then compare "
+            "aromatic % and hydrophobicity, glowing vs control, with the same permutation test."),
+          say("We noticed a pattern, wrote the prediction into git, and only then added two new families. Our test "
+              "shuffles labels only inside each family, so ancestry cannot fake a signal, and we checked on random "
+              "data that it gives false alarms only at the expected rate.")]
 
     # ------------------------------------------------------------------ 3
-    s += [PageBreak(), P("3. Analysis of results", "h1"),
-          P("Tell it as three acts: (1) no shared sequence, (2) composition follows ancestry, (3) one "
-            "cautious signal tested properly. The verdict per hypothesis is in Table 9.")]
-    s += [P("Act 1. H1: no shared sequence (supported)", "h2")]
-    s += captioned("Table 5. Pairwise alignment by pair type (3,240 pairs).", [
-        ["Pair type", "Pairs", "Median identity", "Median SW z-score"],
-        ["Same family", "209", "68%", "130"],
-        ["Luminous protein vs its own control", "113", "30%", "15"],
-        ["Firefly vs click beetle (shared ACS ancestor)", "32", "49%", "137"],
-        ["All other cross-family pairs", "1,650", "20%", "0.0 (chance)"],
-    ], [8, 2.2, 3.2, 3.6])
-    s += [*bullets([
-        "<b>Reading.</b> Same-family pairs are clearly homologous. Luciferases stay related to their own "
-        "controls because both descend from one enzyme. Unrelated luciferases look exactly like "
-        "shuffled sequences. The 20% identity is what random proteins give once gaps are allowed, which "
-        "is why we use the z-score.",
-        "<b>Weak hits.</b> 45 of 1,650 unrelated pairs reached z above 3 (maximum 6.7). Across 1,650 "
-        "tests with only 20 shuffles, some are expected by chance, and BLAST supported none of them.",
-        "<b>BLAST.</b> 684 significant hits (E below 10<super>-3</super>). The only cross-family hits "
-        "link fireflies and click beetles, with E so small it prints as 0.",
-        "<b>Dot plots.</b> Same family: continuous diagonal, 479 dots. Luciferase vs control: broken "
-        "diagonal, 334 dots. Firefly vs bacterial LuxA: scattered noise, 6 dots.",
-        "<b>DP check.</b> The hand-written table scores -8, equal to Biopython.",
-        "<b>Motifs.</b> 4 PROSITE patterns hit: AMP-binding (firefly, click beetle and their controls, so "
-        "it marks the ACS family, not light), bacterial luciferase (all LuxA, no SsuD control), EF-hand "
-        "(photoproteins and their controls), FABP (only the FABP controls; Oplophorus is too divergent). "
-        "None crosses independent families.",
-        "<b>Peptides.</b> 1,976 tryptic peptides, only 2 shared across families, both firefly and click "
-        "beetle. Each independent family has its own mass fingerprint.",
-        "<b>Trees.</b> They reproduce known biology (firefly subfamilies, Vibrio vs Photobacterium LuxA, "
-        "the Armillaria Luz cluster). The brittle-star luciferase groups with its own non-luminous "
-        "dehalogenase DafA, not with Renilla: an independent reproduction of Lau et al. 2025 (the same "
-        "enzyme family turned into a luciferase twice, which is parallel evolution).",
-        "<b>Conclusion.</b> Six independent methods agree. The one exception, firefly and click beetle, "
-        "is shared ancestry, not convergence.",
-    ])]
+    s += [PageBreak(), P("3. Analysis of results (with every figure explained)", "h1"),
+          P("Present the results as three acts: <b>(1)</b> no shared sequence, <b>(2)</b> chemistry follows "
+            "ancestry, <b>(3)</b> one weak signal, tested strictly. Each figure has three notes: what you see, "
+            "how to read it, and what it means. Section 4 says when to show each one.")]
 
-    s += [P("Act 2. Properties follow ancestry", "h2"),
+    s += [P("Act 1: no shared sequence (answers RQ1)", "h2")]
+    s += captioned("Table 5. Alignment results by pair type.", [
+        ["Pair type", "Pairs", "Median identity", "Median z-score", "Meaning"],
+        ["Same family", "209", "68%", "130", "Clearly related"],
+        ["Luciferase vs its own control", "113", "30%", "15", "Still related (same ancestor)"],
+        ["Firefly vs click beetle", "32", "49%", "137", "Related: both from ACS"],
+        ["All other cross-family pairs", "1,650", "20%", "0", "Same as random"],
+    ], [5, 1.6, 2.6, 2.4, 5.4])
+    s += fig("A", "similarity_by_category.png", 14,
+             "Identity (left) and Smith-Waterman z-score (right) for each type of protein pair.",
+             "Two box plots. Each box covers the middle half of the pairs in that group; the red line in the "
+             "box is the median (middle value). The dashed line on the right is z = 3.",
+             "Compare the last box (unrelated families) with the others. On the left it still sits at about 20%, "
+             "which looks like \"some\" similarity. On the right it sits on zero.",
+             "The 20% is just chance: two scrambled proteins score the same. Unrelated luciferases share no "
+             "sequence. Of 1,650 unrelated pairs, 45 passed z = 3 (max 6.7); with so many tests a few such "
+             "flukes are expected, and BLAST confirmed none.")
+    s += fig("B", "identity_heatmap.png", 11.5,
+             "Identity between every pair of the 81 proteins, sorted by family (white lines separate families).",
+             "A grid: each row and column is one protein; the colour of a square is their identity. Yellow = "
+             "high, dark purple = low.",
+             "Bright squares along the diagonal are families matching themselves. Look off the diagonal: it is "
+             "dark everywhere except one green patch, where fireflies meet click beetles.",
+             "Similarity stays inside families. The one bridge is the two beetle groups, which share an ancestor "
+             "(ACS), so that is ancestry, not convergence.")
+    s += fig("C", "dotplots.png", 16,
+             "Dot plots: two fireflies; firefly vs a non-glowing ACS relative (AbLL); firefly vs bacterial LuxA.",
+             "Each panel compares two proteins: positions along protein A on one axis, protein B on the other. "
+             "A dot means the two stretches match well.",
+             "A solid diagonal line = similar along the whole length (479 dots). A broken diagonal = related "
+             "but changed over time (334 dots). Scattered dots = nothing in common (6 dots).",
+             "The visual version of Table 5: same family is a line, unrelated families are noise.")
+    s += [P("<b>The other sequence tests agree.</b>"),
           *bullets([
-              "<b>Clustering.</b> Ward clustering on 23 composition features recovers the 10 families: "
-              "adjusted Rand index <b>0.82</b> (1 is perfect, 0 is chance). Most errors are fireflies and "
-              "click beetles mixing, as expected for relatives. PCA: PC1 explains 25% and PC2 19% of variance.",
-              "<b>Kruskal-Wallis</b> across the 10 families: p from 1.8 x 10<super>-8</super> (GRAVY) to "
-              "3.3 x 10<super>-7</super> (pI). Every property differs strongly by family.",
-              "<b>Meaning.</b> Globally a protein's chemistry is set by its family, not by whether it makes "
-              "light. That supports H0 and is why matched controls are needed to look for anything subtler.",
+              "<b>BLAST:</b> 684 significant hits; the only hits between families are fireflies with click beetles.",
+              "<b>Motifs:</b> 4 PROSITE patterns found, none shared by independent families. The AMP-binding motif "
+              "appears in beetle luciferases <i>and</i> their controls, so it marks the ACS family, not light. The "
+              "bacterial luciferase motif is in all LuxA and in no control.",
+              "<b>Peptides:</b> of 1,976 trypsin peptides only 2 appear in two families (both beetles). Each "
+              "family has its own mass fingerprint.",
+              "<b>Hand DP table:</b> score -8, the same as Biopython.",
+          ])]
+    s += fig("D", "trees.png", 12,
+             "Neighbour-joining trees, one per family. [control] marks non-glowing relatives.",
+             "Each tree shows how related the proteins in one family are. The x-axis is evolutionary distance "
+             "(substitutions per site): the further right two names end, and the deeper their branches join, "
+             "the more different they are.",
+             "Look at the Renilla-type tree (top right). The brittle-star luciferase (<i>Amphiura filiformis</i>) "
+             "joins its own non-glowing dehalogenase (also <i>Amphiura</i>), not the <i>Renilla</i> luciferases.",
+             "The trees match known biology, which shows our data behave sensibly. The brittle-star result "
+             "independently repeats a 2025 paper (Lau et al.): the same enzyme family became a luciferase twice "
+             "(parallel evolution).")
+    s += [say("Six independent methods agree: unrelated luciferases share no sequence. The only exception, fireflies "
+              "and click beetles, comes from a shared ancestor, not convergence.")]
+
+    s += [P("Act 2: chemistry follows ancestry (answers RQ2)", "h2")]
+    s += fig("E", "pca_features.png", 11.5,
+             "PCA of 23 composition features for the 62 luciferases, coloured by family.",
+             "Each dot is one luciferase. PCA squashes 23 numbers into 2 axes: PC1 keeps 25% of the variation, "
+             "PC2 19%. Dots that are close have similar chemistry.",
+             "Dots of the same colour sit together. The title gives ARI = 0.82: when the computer groups the "
+             "proteins on its own, it almost reproduces the 10 real families (1 would be perfect).",
+             "Chemistry is a fingerprint of ancestry, not of light-making. Most mix-ups are fireflies with click "
+             "beetles, which are relatives.")
+    s += fig("F", "feature_boxplots.png", 15,
+             "Four properties per family: luciferases as boxes, non-glowing controls as red crosses.",
+             "Four panels: GRAVY, pI, aromaticity, cysteine %. One box per family.",
+             "The boxes are at very different heights from family to family (Kruskal-Wallis p between "
+             "1.8 x 10<super>-8</super> and 3.3 x 10<super>-7</super>). Within a family, the red crosses sit "
+             "near the box but a little shifted.",
+             "Families differ hugely, so comparing all luciferases together would be meaningless. We must compare "
+             "each luciferase with its own relatives (the red crosses). That small shift is what RQ3 tests.")
+
+    s += [P("Act 3: one weak signal, tested strictly (answers RQ3)", "h2")]
+    s += fig("G", "control_differences.png", 15,
+             "Luciferase minus control (medians) for the 7 families with controls.",
+             "Two bar charts: GRAVY (left) and aromaticity (right). A bar to the left (red) means the luciferase is "
+             "lower than its relatives; to the right (blue) means higher.",
+             "Look at whether the colours agree across families. Aromaticity is blue in 6 of 7. GRAVY is red in "
+             "6 of 7, but Oplophorus has one long blue bar.",
+             "This is the raw evidence for RQ3. The next figure shows what happened when we tested it properly.")
+    s += [P("<b>The test.</b> The pattern \"less hydrophobic and more aromatic\" came from the first 5 families. "
+            "We predicted it would also hold in the 2 new families. It did <b>not</b>: each new family broke one "
+            "half of the prediction.")]
+    s += captioned("Table 6. Pre-registered prediction on the two new families (luciferase minus control).", [
+        ["New family", "GRAVY (predicted lower)", "Aromaticity (predicted higher)"],
+        ["Photoprotein", "-0.32: as predicted", "-0.007: wrong way (tiny)"],
+        ["Oplophorus shrimp", "+0.76: wrong way (large)", "+0.032: as predicted"],
+    ], [5, 6, 6])
+    s += fig("H", "h2_replication.png", 15,
+             "Difference between luciferase and controls per family, in standard-deviation (SD) units. Blue: "
+             "the 5 original families. Orange: the 2 new, pre-registered families.",
+             "One bar per family. SD units put both properties on the same scale: a bar of 1 means the "
+             "luciferase differs by one typical spread of that property.",
+             "GRAVY (left): all bars point left except one huge orange bar to the right, Oplophorus at +3.7 SD. "
+             "Aromaticity (right): all point right except one small orange bar, photoproteins at -0.36 SD.",
+             "One exception is huge and wipes out the GRAVY pattern; the other is tiny, so the aromaticity "
+             "pattern survives. Table 7 gives the statistics.")
+    s += captioned("Table 7. Statistical tests across all 7 families with controls.", [
+        ["Test", "Families in predicted direction", "Sign test p", "Permutation p (Holm)", "Verdict"],
+        ["GRAVY lower", "6 of 7", "0.0625", "0.55 (0.55)", "Not supported"],
+        ["<b>Aromaticity higher</b>", "<b>6 of 7</b>", "0.0625", "<b>0.010 (0.021)</b>", "<b>Supported</b>"],
+        ["Aromaticity, beetles merged", "5 of 6", "0.11", "0.014 (0.028)", "Still supported"],
+        ["Aromaticity, no photoproteins", "6 of 6", "0.016", "0.009 (0.019)", "Still supported"],
+        ["Aromaticity, leave one family out", "5-6 of 6", "-", "0.0003 to 0.072", "Weakest without LuxA"],
+    ], [5, 3.3, 2.2, 3.3, 3.2])
+    s += [P("<b>How to explain Table 7.</b>"),
+          *bullets([
+              "<b>Why GRAVY fails although 6 of 7 agree:</b> the permutation test adds up the <i>sizes</i> of the "
+              "differences, not just their directions. Oplophorus is so far the wrong way (+3.7 SD) that it cancels "
+              "the six small effects.",
+              "<b>Why aromaticity passes:</b> p = 0.010 means only about 1 in 100 random shuffles look this strong. "
+              "After Holm correction it is still 0.021, below 0.05. It survives merging the beetles and removing "
+              "photoproteins.",
+              "<b>Why the sign test is not enough:</b> with only 7 families, 6 of 7 can never give a p below "
+              "0.0625, however strong the effect. The permutation test uses all proteins and the effect sizes.",
+              "<b>Honest caveats:</b> leaving out bacterial LuxA weakens it to p = 0.072, and only one of the two "
+              "new families agreed. So we call it a <b>modest association</b>.",
+              "<b>Extra (not predicted):</b> cysteine % also differs (p = 0.013); pI shows nothing (p = 0.45).",
           ])]
 
-    s += [P("Act 3. H2 and the novelty phase", "h2"),
-          P("<b>Step 1, the hint.</b> In the 5 original families with controls, GRAVY was lower in 5 of 5 and "
-            "aromaticity higher in 5 of 5, but found after looking at the data."),
-          P("<b>Step 2, the pre-registered replication failed.</b> Each new family contradicted one of the "
-            "two predictions.")]
-    s += captioned("Table 6. Pre-registered replication on the two new families (luciferase minus control).", [
-        ["New family", "GRAVY (predicted lower)", "Aromaticity (predicted higher)"],
-        ["Photoprotein", "-0.32 (as predicted)", "-0.007 (opposite)"],
-        ["Oplophorus shrimp", "+0.76 (opposite)", "+0.032 (as predicted)"],
-    ], [5, 6, 6])
-    s += [Spacer(1, 4), P("<b>Step 3, main test across all 7 families with controls.</b>")]
-    s += captioned("Table 7. Family-stratified tests (10,000 permutations, one-sided).", [
-        ["Analysis", "Property", "Families in direction", "Sign test p", "Permutation p (Holm)"],
-        ["All 7 families", "GRAVY lower", "6/7", "0.0625", "0.55 (0.55)"],
-        ["All 7 families", "<b>Aromaticity higher</b>", "<b>6/7</b>", "0.0625", "<b>0.010 (0.021)</b>"],
-        ["Beetles merged as one origin", "Aromaticity", "5/6", "0.11", "0.014 (0.028)"],
-        ["Photoproteins excluded", "Aromaticity", "6/6", "0.016", "0.009 (0.019)"],
-        ["Leave-one-family-out (7 runs)", "Aromaticity", "5/6 or 6/6", "-", "0.0003 to 0.072"],
-        ["Original 5 families (the hint)", "GRAVY / aromaticity", "5/5 and 5/5", "0.031", "0.0001 / 0.0003"],
-    ], [4.8, 3.4, 3, 2.3, 3.5])
-    s += [*bullets([
-        "<b>GRAVY is not supported.</b> Six families point the predicted way, but the Oplophorus "
-        "luciferase is 3.7 SD <i>more</i> hydrophobic than its controls, which outweighs the others "
-        "(p = 0.55).",
-        "<b>Aromaticity is supported with caveats.</b> It stays significant after Holm correction and "
-        "survives merging the beetles and removing photoproteins. It weakens to p = 0.072 when "
-        "bacterial LuxA is left out, and only one of the two new families (Oplophorus) agreed.",
-        "<b>Not predicted (two-sided):</b> cysteine % shifts (p = 0.013); pI shows nothing (p = 0.45).",
-        "<b>Calibration:</b> 4% of 500 random features gave p below 0.05, so the test is trustworthy.",
-    ]),
-          P("<b>Step 4, substrate (E12, exploratory).</b> The four coelenterazine families have mean "
-            "centroid distance 8.2, against a null median of 6.3. Exact p = 0.995 over 210 sets. They are "
-            "if anything <i>more</i> different. Sharing a luciferin does not make unrelated proteins "
-            "compositionally similar."),
-          P("<b>Step 5, surface vs core (E13, exploratory, 76 AlphaFold models).</b>")]
-    s += captioned("Table 8. Luminous-minus-control differences by burial (two-sided permutation).", [
-        ["Measure", "Exposed residues", "Buried residues"],
-        ["Aromatic %", "higher in 6/7 families, p = 0.0001 (photoprotein +4.4, Oplophorus +6.4 points)",
-         "no pattern, p = 0.70 (photoprotein -5.1)"],
-        ["Hydropathy", "p = 0.45", "p = 0.98"],
-    ], [3.2, 8.4, 5.4])
-    s += [P("The photoproteins, which failed the whole-protein aromaticity prediction, do carry more "
-            "aromatic residues on their surface and lose them in the core; the two effects cancel in the "
-            "whole-protein number. Caveats: 'exposed' includes the lining of open binding clefts, so the "
-            "proxy cannot separate pockets from general surface, and E13 was designed after E11."),
-          P("<b>AlphaFold confidence (E10).</b> 76 of 81 proteins have models (the 5 NCBI-only sequences do "
-            "not). Median pLDDT for luminous proteins is about 90 to 97 for most families, 86 for "
-            "dinoflagellate, 85 for Oplophorus, 73 for ostracod and 56 for copepod (small, secreted, "
-            "disulfide-rich, few relatives). This is why E13 keeps only residues with pLDDT 70 or more.")]
+    s += [P("Exploratory results (answer RQ4 and RQ5)", "h2")]
+    s += fig("I", "aromatic_burial.png", 15,
+             "Luciferase minus control in buried (dark) and exposed (light) residues, from AlphaFold models.",
+             "Paired bars per family. Left: aromatic %. Right: hydrophobicity. Dark = core, light = surface.",
+             "In the left panel the light (surface) bars are positive in 6 of 7 families; the dark (core) bars "
+             "go both ways. The photoprotein is +4.4 on the surface but -5.1 in the core.",
+             "The extra aromatic residues sit on the <b>surface</b> (p = 0.0001), not in the core (p = 0.70). "
+             "Hydrophobicity shows nothing in either (p = 0.45 and 0.98). It also explains the photoprotein "
+             "\"failure\": its surface gain is cancelled by a core loss when the whole protein is counted.")
+    s += [P("<b>Caveat:</b> \"exposed\" also includes the lining of open binding pockets, so we cannot separate "
+            "pockets from the general surface. This analysis was planned after E11, so it needs confirming.")]
+    s += fig("J", "substrate_distance.png", 10,
+             "Chemistry distance between every pair of families. * = uses coelenterazine; the red box groups them.",
+             "A grid of families. Colour = how different their average chemistry is: yellow = similar, dark "
+             "purple = different.",
+             "If sharing a luciferin made proteins alike, the red box would be yellow. It is not: the average "
+             "distance inside it is 8.2, while a typical random set of 4 families gives 6.3.",
+             "p = 0.995: the coelenterazine families are, if anything, <i>more</i> different than random. Sharing "
+             "a luciferin does not make unrelated proteins alike.")
+    s += fig("K", "alphafold_plddt.png", 14,
+             "AlphaFold confidence (mean pLDDT) for each protein; blue = luciferase, orange = control.",
+             "One dot per protein. Shaded bands: above 90 = very high confidence, 70-90 = confident.",
+             "Most families sit around 90-97. Copepods sit low (median 56), ostracods 73.",
+             "Most 3D models are trustworthy. Copepod luciferases are small, secreted and hard to predict, which "
+             "is why E13 uses only residues with pLDDT 70 or more. 76 of 81 proteins have models (the 5 from "
+             "NCBI do not).")
 
     s += [P("Do the results answer the research questions?", "h2")]
-    s += captioned("Table 9. Verdict per question.", [
-        ["Question", "Verdict", "Evidence"],
-        ["RQ1 / H1: shared sequence?", "<b>Supported: none shared</b>",
-         "z about 0 for 1,650 unrelated pairs; BLAST, motifs and peptides all silent across independent families"],
-        ["RQ2: ancestry or function?", "<b>Ancestry</b>", "ARI 0.82; Kruskal-Wallis p below 10<super>-6</super>"],
-        ["RQ3 / H2: consistent shift?", "<b>Mixed</b>",
-         "GRAVY rejected by the pre-registered test (p = 0.55); aromaticity supported (p = 0.010, Holm 0.021)"],
-        ["RQ4: same luciferin, same composition?", "<b>No</b>", "Exact p = 0.995"],
-        ["RQ5: core or surface?", "<b>Surface</b> (exploratory)", "Exposed p = 0.0001; buried p = 0.70"],
-    ], [5, 4, 8])
-    s += [*say("Independently evolved luminous proteins converged in function, not in sequence. Their "
-               "composition is set mainly by ancestry. The one cautious exception is a modest, "
-               "family-controlled enrichment of aromatic residues, mostly on the surface. It is an "
-               "association, not a cause."),
-          P("<b>Contribution beyond the literature.</b> The literature mostly studies one family at a "
-            "time or compares families qualitatively; residue-level convergence has been described "
-            "within beetles (He 2024; Zhang 2020). In a search on 2026-11-24 we did <b>not find</b> a "
-            "quantitative cross-family test against each family's own non-luminous relatives, or a "
-            "substrate-convergence test. We say 'did not find', never 'first'. Our contributions: a curated "
-            "multi-origin dataset with matched controls; a calibrated family-stratified permutation "
-            "framework; a pre-registered replication honestly reported as partly failed; a substrate "
-            "test; a structural localisation; and independent reproduction of two published findings "
-            "(brittle star vs Renilla; firefly vs click beetle)."),
-          P("<b>Limitations to state before being asked.</b> Only 7 families have controls; Oplophorus has "
-            "one luminous sequence and distant controls; photoproteins are not classic luciferases; "
-            "signal peptides were kept; the burial measure is a proxy; E12 and E13 are exploratory; this "
-            "is a course project, not peer-reviewed research. <b>Future work:</b> confirm the surface "
-            "result on more families (ctenophore photoproteins, Odontosyllis, tunicate luciferase), use "
-            "real pocket detection, analyse mature proteins, compare structures directly.")]
+    s += captioned("Table 8. Answers.", [
+        ["Question", "Answer", "Key evidence"],
+        ["RQ1: shared sequence?", "<b>No</b>", "z about 0 for unrelated pairs; BLAST, motifs, peptides agree"],
+        ["RQ2: ancestry or function?", "<b>Ancestry</b>", "ARI 0.82; families differ (p below 10<super>-6</super>)"],
+        ["RQ3: same-direction shift?", "<b>Partly</b>", "GRAVY no (p 0.55); aromaticity yes (p 0.010, Holm 0.021)"],
+        ["RQ4: same luciferin, same chemistry?", "<b>No</b>", "p 0.995"],
+        ["RQ5: core or surface?", "<b>Surface</b> (exploratory)", "Surface p 0.0001; core p 0.70"],
+    ], [5.2, 3.6, 8.2])
+    s += [P("<b>Final answer.</b> Unrelated light-making proteins converged in <b>function, not sequence</b>. "
+            "Their chemistry mostly follows ancestry. The one cautious exception is a modest extra share of "
+            "aromatic amino acids, mostly on the surface. This is an <b>association, not a cause</b>."),
+          P("<b>What is new compared with published work.</b> Papers mostly study one family at a time or compare "
+            "families in words; the closest work looks at individual residues inside beetles only (He 2024, Zhang "
+            "2020). In our literature search we did <b>not find</b> a number-based test of light-making proteins "
+            "against their own relatives across many families, or a test of the shared-luciferin idea. (Say \"we "
+            "did not find\", never \"we are the first\".) We also independently repeated two published results: "
+            "brittle star vs <i>Renilla</i>, and firefly vs click beetle."),
+          P("<b>Limitations:</b> only 7 families have controls; the shrimp family has one glowing protein and "
+            "distant controls; photoproteins are not classic luciferases; signal peptides were kept; burial is a "
+            "rough stand-in for pocket detection; E12 and E13 are exploratory; this is a course project, not "
+            "peer-reviewed. <b>Future work:</b> test more families with controls (ctenophore photoproteins, "
+            "<i>Odontosyllis</i>, tunicate luciferase), use real pocket detection on the luciferin site, remove "
+            "signal peptides, compare 3D structures directly.")]
 
     # ------------------------------------------------------------------ 4
     s += [PageBreak(), P("4. Visualizations and delivery", "h1"),
-          P("Recommended order: show each figure together with its result, never all figures first. The "
-            "talk has four movements and each ends with a sentence that opens the next. Figure numbers "
-            "below are this guide's own; the full report numbers them differently."),
-          P("<b>Suggested flow and transitions</b>", "h3")]
-    s += captioned("Table 10. Talk flow.", [
-        ["Order", "Show", "Time", "Transition sentence into the next part"],
-        ["1", "Pipeline diagram (report Figure 1) and Table 3 (dataset)", "3 min",
-         "Now that we know what data we have, how do we ask whether these proteins are alike?"],
-        ["2", "Figures A, B, C (similarity, heatmap, dot plots), then D (trees)", "3 min",
-         "Sequence says no. But proteins can still share chemistry, so we looked at composition."],
-        ["3", "Figures E, F (PCA, boxplots)", "2 min",
-         "Chemistry follows ancestry, so we need each luciferase's own relatives to see anything subtler."],
-        ["4", "Figures G, H (control differences, pre-registered replication)", "3 min",
-         "We predicted a pattern and it half-failed. What survived, and where does it sit?"],
-        ["5", "Figures I, J (surface vs core, substrate)", "2 min",
+          P("Show each figure at the moment you discuss its result (as in Section 3), never all figures in a "
+            "block. The talk follows the story: puzzle, data, method, three acts, answer. Aim for about 15-18 "
+            "minutes.")]
+    s += captioned("Table 9. Talk flow, what to show and how to move to the next part.", [
+        ["Part", "Show", "Time", "Bridge sentence into the next part"],
+        ["Puzzle and questions", "Table 2 (questions)", "2 min",
+         "To answer this we needed a careful dataset."],
+        ["Dataset", "Table 3", "1.5 min",
+         "With these proteins, here is how we compared them."],
+        ["Method", "Pipeline diagram (final report, Figure 1); Table 4 briefly; the three fairness rules", "3 min",
+         "First question: do they share any sequence?"],
+        ["Act 1", "Figures A, B, C, then D", "3 min",
+         "Sequence says no. But proteins could still share chemistry."],
+        ["Act 2", "Figures E, F", "2 min",
+         "Chemistry follows ancestry, so we compared each luciferase with its own relatives."],
+        ["Act 3", "Figure G, Table 6, Figure H, Table 7", "3 min",
+         "Our prediction half-failed. What survived, and where in the protein is it?"],
+        ["Exploratory", "Figures I, J (K only if asked)", "2 min",
          "Putting it all together, here is what we can and cannot claim."],
-        ["6", "Verdict Table 9, limitations, future work", "2 min", "Thank you; questions."],
-    ], [1.3, 6, 1.6, 8.1])
-    s += [Spacer(1, 6)]
-
-    figs = [
-        ("A", "similarity_by_category.png", 12,
-         "Figure A. Identity (left) and Smith-Waterman z-score (right) by pair type; dashed line z = 3.",
-         "This is the single figure that answers H1. Point to the cross-family box: about 20% identity "
-         "looks like some similarity, but z is about 0, which is what shuffled sequences give. Only "
-         "firefly vs click beetle stays high, because of shared ancestry.",
-         "The 20 percent is chance. The z-score shows these alignments are no better than shuffled protein."),
-        ("B", "identity_heatmap.png", 12,
-         "Figure B. All-vs-all global identity for 81 proteins, ordered by family (white lines).",
-         "Bright blocks along the diagonal are families; everything off the diagonal is dark except one "
-         "warm patch (firefly by click beetle). Use it as the one-picture summary of H1.",
-         "Similarity stays inside families. The only bridge is the two beetle families."),
-        ("C", "dotplots.png", 16,
-         "Figure C. Dot plots: two fireflies, firefly vs a non-luminous ACS relative, firefly vs LuxA.",
-         "A continuous diagonal means similarity along the whole protein (479 dots); a broken diagonal "
-         "means related but diverged (334 dots); scatter means nothing (6 dots). The middle panel's "
-         "control is AbLL, a non-luminous relative from the same enzyme family.",
-         "A diagonal is homology, a broken diagonal is distant kin, scatter is nothing."),
-        ("D", "trees.png", 16,
-         "Figure D. Within-family neighbour-joining trees, rooted on a control where one exists.",
-         "Show these to prove the data behave sensibly, then point to the Renilla-type tree: the brittle "
-         "star groups with its own dehalogenase DafA, reproducing Lau et al. 2025.",
-         "The same enzyme family was recruited into a luciferase twice: parallel evolution."),
-        ("E", "pca_features.png", 12,
-         "Figure E. PCA of 23 composition features for the 62 luciferases, coloured by family.",
-         "Points of one colour cluster together. The title gives ARI = 0.82. This is the figure for "
-         "'composition follows ancestry'.",
-         "Chemistry is a fingerprint of ancestry, not of light production."),
-        ("F", "feature_boxplots.png", 16,
-         "Figure F. Properties by family (boxes) with non-luminous controls (red crosses).",
-         "The boxes differ strongly between families, so a global comparison is meaningless. Within a "
-         "family the red cross sits close to the box but shifted: that small shift is what H2 tests.",
-         "The big differences are between families, so we compare each luciferase only with its own relatives."),
-        ("G", "control_differences.png", 14,
-         "Figure G. Luciferase minus control median per family (red lower, blue higher).",
-         "Look for colour consistency: aromaticity is higher in 6 of 7 families; GRAVY is lower in 6 of "
-         "7 with one big exception.",
-         "A consistent direction across independent families is the signature we were looking for."),
-        ("H", "h2_replication.png", 16,
-         "Figure H. Difference in SD units. Blue: original 5 families. Orange: the 2 pre-registered new families.",
-         "The key figure of the novelty phase. GRAVY: all bars negative except one large orange bar, "
-         "Oplophorus at +3.7 SD. Aromaticity: all positive except one small orange bar, photoproteins "
-         "at -0.36 SD. So GRAVY collapses and aromaticity survives.",
-         "Each new family broke one prediction. One exception is huge, the other is small, and that is the whole story."),
-        ("I", "aromatic_burial.png", 16,
-         "Figure I. Where the luciferase-minus-control difference sits: buried (dark) vs exposed (light).",
-         "Light aromatic bars are positive in 6 of 7 families; dark bars scatter around zero. The "
-         "photoprotein shows +4.4 exposed and -5.1 buried, explaining its failure at whole-protein level.",
-         "The aromatic excess is on the surface, not in the core."),
-        ("J", "substrate_distance.png", 10,
-         "Figure J. Distances between family centroids; coelenterazine families starred and boxed in red.",
-         "If the substrate shaped composition, the red box would be pale. It is not: mean distance 8.2 vs "
-         "a null median of 6.3, exact p = 0.995.",
-         "Sharing a luciferin does not make unrelated proteins alike."),
-        ("K", "alphafold_plddt.png", 14,
-         "Figure K. AlphaFold mean pLDDT per protein, by family and role.",
-         "Backup figure. Use it if asked why only some residues were used or why copepod models are "
-         "unreliable (median 56).",
-         "High confidence for most families, low for copepods, which is why we filter at pLDDT 70."),
-    ]
-    for code, file, width, cap, how, line in figs:
-        s += [KeepTogether([P(f"<b>Figure {code}</b>: how to read it", "h3"), figure(FIG / file, width, cap),
-                            P(f"<b>Interpretation.</b> {how}"), P(f"<b>One-line takeaway:</b> <i>{line}</i>")]),
-              Spacer(1, 6)]
-
-    s += [P("Tables and other outputs to have ready", "h2"),
+        ["Close", "Table 8, limitations, future work", "1.5 min", "Thank you; we are happy to take questions."],
+    ], [2.6, 6, 1.5, 6.9])
+    s += [P("<b>Delivery tips</b>"),
           *bullets([
-              "<b>Dataset table</b> (Table 3 here, Table 1 in the report): show during part 1.",
-              "<b>Alignment table</b> (Table 5): the numbers behind Figure A.",
-              "<b>PROSITE, GO and tryptic tables</b> (report Tables 3 to 5): show only if asked; headline "
-              "numbers are 4 patterns, none crossing families, and 2 of 1,976 peptides shared.",
-              "<b>Pre-registered replication and family-stratified tests</b> (Tables 6 and 7): the "
-              "centrepiece; keep on screen while discussing Figure H.",
-              "<b>results/dp_example.txt</b>: the hand-made DP table. Show it if asked about dynamic "
-              "programming. Alignment: <i>HEAGAWGHEE / --P-AWHEAE</i>, score -8.",
-              "<b>results/example_alignments.txt, blast_summary.csv, trees/*.nwk</b>: backup material.",
-              "<b>notebooks/01_analysis.ipynb</b> and <b>docs/FINAL_REPORT.pdf</b>: proof of reproducibility.",
-          ]),
-          P("<b>Delivery tips.</b> Open with the puzzle, not the method. Say the failed replication "
-            "yourself and with confidence: it is the strongest evidence of rigour. Always say 'association', "
-            "never 'cause'. If you do not know, say what the code does and what you would test next. "
-            "Divide the talk by act (sequence, chemistry, novelty) if presenting in a team.")]
+              "Start with the puzzle (\"same job, unrelated proteins\"), not with the code.",
+              "For each figure: first say what the axes are, then point to the one thing to notice, then say the "
+              "one-line meaning. Do not read the figure title aloud.",
+              "Say the failed prediction yourself and with confidence. It shows the test was honest; that is the "
+              "strongest sign of good science in the talk.",
+              "Always say \"association\", never \"cause\".",
+              "Keep backup material ready: the dataset table, the hand DP table (<i>results/dp_example.txt</i>: "
+              "HEAGAWGHEE / --P-AWHEAE, score -8), Figure K, and the final report PDF.",
+              "If presenting as a team, split by part: dataset and method / Acts 1-2 / Act 3 and conclusion.",
+              "If you do not know an answer, say what the code does and what you would test next.",
+          ])]
 
     # ------------------------------------------------------------------ 5
     s += [PageBreak(), P("5. Q&amp;A preparation", "h1"),
-          P("Answers are based on the actual implementation. Group them by topic when thinking, and "
-            "answer in this order: direct answer, reason, caveat.")]
+          P("Answer in three steps: the direct answer, the reason, then any caveat.")]
+    s += [P("Dataset and preprocessing", "h2")]
+    s += qa([
+        ("Isn't \"no shared sequence\" obvious?",
+         "Biologists expect it. We measured it against chance on one dataset with six methods. The new part of "
+         "the project is RQ3 to RQ5."),
+        ("Convergent vs parallel evolution: which do you have?",
+         "Both. Firefly vs bacteria is convergent (unrelated ancestors). <i>Renilla</i> and the brittle star are "
+         "parallel (the same dehalogenase family recruited twice)."),
+        ("Why only 81 proteins?",
+         "Only proteins with experimental evidence. And the unit of evidence is the family: more firefly sequences "
+         "would not add independent evidence."),
+        ("Why do three families have no controls?",
+         "Copepod, dinoflagellate and ostracod luciferases have no well-defined non-glowing relatives. They are "
+         "used for RQ1, RQ2 and RQ4, not RQ3."),
+        ("Why include photoproteins?",
+         "They are an independent light-making system. Because they are calcium-triggered, every result is also "
+         "shown without them; aromaticity still holds (p = 0.009)."),
+        ("How were the controls chosen?",
+         "Close non-glowing relatives from the same protein family. For the new families, by a fixed rule written "
+         "before the download, without looking at their properties."),
+        ("Why remove sequences 97% identical or more?",
+         "Near-copies would over-count well-studied species and bias the results."),
+    ], 1)
+    s += [P("Methods and algorithms", "h2")]
+    s += qa([
+        ("Global vs local alignment?",
+         "Both fill a score table by dynamic programming. Global (Needleman-Wunsch) aligns the whole proteins. "
+         "Local (Smith-Waterman) finds the best matching stretch, never letting scores drop below zero."),
+        ("Why BLOSUM62 and these gap penalties?",
+         "It is the standard matrix for moderately different proteins and BLAST's default; -10/-0.5 are standard "
+         "penalties. Our unrelated pairs are so different that no matrix would create similarity."),
+        ("Why is unrelated identity 20% and not 0%?",
+         "With gaps allowed, any two proteins line up about 15-25% of letters by chance. That is why we use z-scores."),
+        ("How does the z-score work, and why only 20 shuffles?",
+         "Scramble one protein (same letters, random order), re-align, repeat 20 times; z = (real score - average "
+         "scrambled score) / spread. Twenty is a compute trade-off for 3,240 pairs; it easily separates 0 from 130. "
+         "Borderline values are checked by BLAST."),
+        ("Why not one tree or one alignment of all luciferases?",
+         "They are unrelated, so the alignment would match noise and the tree would be meaningless."),
+        ("Why Poisson-corrected distance?",
+         "Over long times one position can change several times; d = -ln(1 - p) corrects for the hidden changes."),
+        ("Did you use Hidden Markov Models?",
+         "Only through Pfam/InterPro domain annotations (built from profile HMMs) when checking proteins. We trained "
+         "none, because unrelated proteins cannot form one profile."),
+        ("Why composition, not length or weight?",
+         "Size reflects the number of domains (the dinoflagellate luciferase has three and is about 1,240 letters "
+         "long), not chemistry."),
+    ], 8)
+    s += [P("Statistics and novelty tests", "h2")]
+    s += qa([
+        ("What is pre-registration and how do you prove it?",
+         "Writing the prediction down before seeing the data. Git commit d2978e2 is dated before the new families "
+         "were downloaded."),
+        ("Why shuffle labels only inside families?",
+         "So that whatever a family inherited moves with it in every shuffle. Only the glowing-vs-control "
+         "difference is tested."),
+        ("Sign test p = 0.0625 but permutation p = 0.010. Which is right?",
+         "Both agree in direction. The sign test only counts directions over 7 families, so 6 of 7 can never go "
+         "below 0.0625. The permutation test also uses effect sizes and every protein; it was chosen in advance "
+         "and checked on random data, so it is the main test."),
+        ("Why does stats.csv say 0.125?",
+         "That sign test is two-sided (no direction assumed). The pre-registered one is one-sided because the "
+         "direction was predicted."),
+        ("GRAVY was 6 of 7 too. Why not significant?",
+         "The test adds up sizes. Oplophorus is +3.7 SD the wrong way and cancels six small effects."),
+        ("Why Holm correction?",
+         "We tested two properties, which raises the chance of a lucky result. Holm adjusts for that and is more "
+         "powerful than Bonferroni."),
+        ("How do you know the test is fair?",
+         "On 500 random features it gave p below 0.05 only 4% of the time, close to the expected 5%."),
+        ("Is aromaticity driven by one family?",
+         "Leaving out LuxA weakens it to p = 0.072; others leave it significant. That is why we call it modest."),
+        ("Why is 0.0001 the smallest p-value?",
+         "With 10,000 shuffles (plus 1) the minimum is 1/10,001. No shuffle beat the real data."),
+        ("Aren't E12 and E13 data-dredging?",
+         "They are labelled exploratory, designed after E11, and the burial test is two-sided. They are leads that "
+         "need confirmation."),
+        ("Why 10 Å, a median split and pLDDT 70?",
+         "Standard simple choices. The median split makes \"buried\" relative to each protein, so size does not "
+         "matter. pLDDT below 70 means unreliable positions."),
+    ], 16)
+    s += [P("Results and contribution", "h2")]
+    s += qa([
+        ("Did the project succeed if the prediction failed?",
+         "Yes. The strict test stopped us reporting a false pattern (GRAVY) and kept a narrower one (aromaticity)."),
+        ("Why would aromatic residues be on the surface?",
+         "We claim no mechanism. Aromatic amino acids (Tyr, Trp) are common where proteins bind other molecules, "
+         "and our \"surface\" includes open binding pockets. Testing this needs real pocket analysis and lab work."),
+        ("Does aromaticity cause light production?", "No. It is an association only."),
+        ("Why do fireflies and click beetles share sequence?",
+         "Both made their luciferase from the same ACS family, independently. That is shared ancestry (49% "
+         "identity), which is why we also merge them in a robustness test."),
+        ("What is your contribution?",
+         "A curated dataset with matched relatives; a fair, checked statistical test across families; an honestly "
+         "reported pre-registered test; a substrate test; locating the signal in 3D; and two published results "
+         "reproduced. We did not find such a cross-family test in the literature."),
+        ("What would disprove your aromaticity result?",
+         "More independent families with relatives where the direction is mixed, or where dropping one family "
+         "removes it. Our own leave-one-out already shows it leans on LuxA."),
+        ("How can someone reproduce this?",
+         "Run the modules in the order given in CLAUDE.md or execute the notebook. Every protein is listed in "
+         "seeds.csv and every random step has a fixed seed."),
+    ], 27)
 
-    s += [P("5.1 Problem, dataset and preprocessing", "h2"),
-          *qa([
-              ("Isn't H1 obvious? What is new?",
-               "Biologists expect it. Our contribution there is to quantify it with null models on one "
-               "curated dataset (shuffle z-scores, BLAST E-values, peptide overlap). The new science is H2 "
-               "and the novelty phase."),
-              ("What is the difference between convergent and parallel evolution in your data?",
-               "Convergent: unrelated ancestors reach the same function (firefly vs bacteria). Parallel: the "
-               "same ancestral family is recruited twice (Renilla and the brittle star, both from "
-               "haloalkane dehalogenases). We see both."),
-              ("Why only 81 proteins?",
-               "Quality over quantity: only proteins with functional evidence. Also, the statistical unit "
-               "is the family, not the protein, so more firefly sequences would not add independent evidence."),
-              ("Why do copepod, dinoflagellate and ostracod have no controls?",
-               "They have no well-defined non-luminous relatives in reviewed databases. They are used for "
-               "H1, the clustering and the substrate test, but not for H2."),
-              ("Why include photoproteins if they are not luciferases?",
-               "They are an independent luminous system that uses coelenterazine. Because they are "
-               "Ca<super>2+</super>-triggered rather than turnover enzymes, every result is also reported "
-               "without them; aromaticity is still significant (p = 0.009)."),
-              ("How did you choose the controls?",
-               "For the original families, close non-luminous relatives from the same protein family. For "
-               "the two new families, by a fixed rule written before the download (reviewed, same "
-               "superfamily, one per phylum or order), without looking at their properties."),
-              ("Why remove sequences 97% identical or more?",
-               "Near-duplicates would inflate within-family counts and bias the statistics toward the "
-               "best-sampled species."),
-              ("What are the data-quality weaknesses?",
-               "Signal peptides are kept; Oplophorus has one luminous sequence and distant controls; "
-               "three mature-chain controls lack the initiator Met and are flagged. Records are verified "
-               "against live UniProt."),
-          ])]
-
-    s += [P("5.2 Methodology and algorithms", "h2"),
-          *qa([
-              ("Why BLOSUM62 and these gap penalties?",
-               "BLOSUM62 is the standard matrix for moderately diverged proteins and BLAST's default. Open "
-               "-10 and extend -0.5 are standard affine penalties. Our cross-family pairs are so distant "
-               "that the matrix choice will not create a similarity that is not there."),
-              ("Explain Needleman-Wunsch vs Smith-Waterman.",
-               "Both are dynamic programming over a score table. Needleman-Wunsch is global: the best "
-               "alignment of the whole sequences. Smith-Waterman is local: the best-scoring segment pair, "
-               "scores floored at zero. We use global identity for overall relatedness and local score "
-               "for the z-score test."),
-              ("How does the shuffle z-score work, and why only 20 shuffles?",
-               "Shuffle sequence B (same composition, no order), re-align, repeat; z = (real score - mean "
-               "shuffled) / SD. Twenty is a compute trade-off over 3,240 pairs; it separates z about 0 "
-               "from z about 130 easily. Borderline values of 3 to 7 are noisy, which is why BLAST is the "
-               "confirmation."),
-              ("Why is cross-family identity about 20% rather than 0%?",
-               "With gaps allowed, any two proteins reach about 15 to 25% identity by chance. That is the "
-               "reason identity alone is not trusted."),
-              ("Why not one multiple sequence alignment or tree for all luciferases?",
-               "They are unrelated, so an alignment would align noise and a tree would be an artefact. "
-               "Trees are within families only."),
-              ("Why Poisson-corrected distance for trees?",
-               "Raw p-distance underestimates divergence because of multiple substitutions at one site; "
-               "d = -ln(1 - p) corrects for it."),
-              ("Did you use HMMs?",
-               "Only indirectly: Pfam and InterPro profile-HMM domains were used during curation and to "
-               "choose controls. We did not train an HMM because unrelated luciferases cannot be aligned "
-               "into one profile."),
-              ("How does a PROSITE pattern become a search?",
-               "Each pattern (for example the AMP-binding signature) is converted to a regular expression "
-               "and every protein is scanned with it: multiple-pattern matching."),
-              ("What does the trypsin digest add?",
-               "It is a mass-spectrometry view: cut after K or R unless followed by P, keep 6 to 30 "
-               "residues, compute monoisotopic mass. Shared sequence would produce shared peptides; only "
-               "2 of 1,976 are shared."),
-              ("Why composition features and not length or weight?",
-               "Length and weight mostly reflect domain architecture (dinoflagellate luciferase has three "
-               "domains and is about 1,240 residues), not chemistry."),
-          ])]
-
-    s += [P("5.3 Statistics and the novelty tests", "h2"),
-          *qa([
-              ("What is pre-registration and how do you prove it?",
-               "Fixing the hypothesis and analysis before seeing the new data. The prediction and pass/fail "
-               "rule are in git commit d2978e2, dated before the new families were downloaded."),
-              ("Why a within-family permutation test?",
-               "It shuffles luciferase/control labels only inside each family, so family traits cannot "
-               "create a signal; it uses every protein and the size of each difference, and makes no "
-               "distributional assumption."),
-              ("Sign test gives 0.0625 but permutation gives 0.010. Which do you trust?",
-               "Both point the same way. The sign test counts only direction over 7 families, so 6 of 7 "
-               "can never go below 0.0625. The permutation test also uses effect sizes and all proteins. "
-               "It was fixed in advance and is calibrated, so it is primary."),
-              ("Why does stats.csv show sign-test p = 0.125 but convergence_tests.csv 0.0625?",
-               "analysis.py uses a two-sided test (no direction assumed); convergence.py is one-sided "
-               "because the direction was pre-registered."),
-              ("Why is the one-sided test legitimate?",
-               "Only because the direction was fixed in advance. The burial and the two unpredicted "
-               "properties (pI, cysteine) are two-sided."),
-              ("GRAVY was 6 of 7 too. Why is it not significant?",
-               "The statistic sums standardized differences. Oplophorus is 3.7 SD the wrong way and "
-               "outweighs six small effects. Counting directions alone would hide this."),
-              ("Why Holm, and over what?",
-               "Holm controls the family-wise error rate and is uniformly more powerful than Bonferroni. "
-               "It is applied over the two predicted properties (GRAVY and aromaticity)."),
-              ("How do you know the test is not producing false positives?",
-               "We ran it on 500 random features: 4% gave p below 0.05, matching the 5% expected."),
-              ("Could aromaticity be driven by one family?",
-               "Leave-one-out p ranges from 0.0003 to 0.072. Removing bacterial LuxA weakens it most, which "
-               "we report; hence 'modest association'."),
-              ("Why is p = 0.0001 the smallest possible?",
-               "With 10,000 permutations and the +1 correction, the minimum is 1/10,001. No shuffle beat "
-               "the observed value."),
-              ("Why seed 1?", "Reproducibility: anyone re-running gets identical p-values."),
-              ("Are the substrate and burial analyses data-dredging?",
-               "They are labelled exploratory, designed after E11, and the burial test is two-sided. They "
-               "need independent confirmation, and we say so."),
-              ("Why 10 A and a median split for burial?",
-               "A standard simple C-alpha contact-count proxy; the median split makes 'buried' relative "
-               "within each protein so size does not matter. Real pocket detection (fpocket) is future work."),
-              ("Why only residues with pLDDT 70 or more?",
-               "Low-confidence regions have unreliable coordinates, so burial there would be noise."),
-          ])]
-
-    s += [P("5.4 Results, limitations and contribution", "h2"),
-          *qa([
-              ("Did the project succeed if the replication failed?",
-               "Yes. A pre-registered test did its job: it rejected an apparent pattern (lower GRAVY) "
-               "that would otherwise have been reported as a finding, and it left a narrower one "
-               "(aromaticity) that survived."),
-              ("Why would aromatic residues be on the surface?",
-               "We claim no mechanism. Tyr and Trp are common at protein-ligand and protein-protein "
-               "interfaces, and 'exposed' in our proxy includes the lining of open clefts. Testing it "
-               "needs real pocket detection and experiments."),
-              ("Does aromaticity cause light production?",
-               "No. It is an association. A modest shift, controlled for family, is all we show."),
-              ("Why do firefly and click beetle share sequence if they evolved independently?",
-               "Both recruited luciferase independently from the same ACS enzyme family, so they share "
-               "ancestry (49% identity), not convergence. We merge them in a robustness check."),
-              ("What did you reproduce from the literature?",
-               "Two findings with simple methods: brittle star vs Renilla (the brittle star groups with "
-               "its own dehalogenase) and firefly vs click beetle (same superfamily, separate luminous origins)."),
-              ("What is the novelty compared with the literature?",
-               "In a limited search we did not find a quantitative cross-family test against each "
-               "family's own non-luminous relatives, nor a substrate-convergence test. Prior convergence "
-               "work is residue-level and within beetles. We say 'did not find', not 'first'."),
-              ("What are your biggest limitations?",
-               "Only 7 families with controls; Oplophorus has one luminous sequence; photoproteins are not "
-               "classic luciferases; signal peptides kept; burial is a proxy; two analyses are exploratory."),
-              ("What would you do with more time?",
-               "Confirm the surface result on more families (ctenophore photoproteins, Odontosyllis, "
-               "tunicate luciferase), use real pocket detection on the luciferin site, and analyse mature "
-               "proteins."),
-              ("How would someone reproduce your work?",
-               "Run the modules in the order in CLAUDE.md, or execute notebooks/01_analysis.ipynb; every "
-               "protein is defined in seeds.csv and every random step uses a fixed seed."),
-              ("What would falsify your aromaticity claim?",
-               "A larger set of independent families with controls where the direction is mixed, or where "
-               "removing one family removes the effect. Our own leave-one-out shows it is sensitive to "
-               "bacterial LuxA."),
-          ])]
-
-    s += [P("Quick-reference numbers", "h2")]
-    s += captioned("Table 11. Numbers to memorise.", [
+    s += [P("Numbers to remember", "h2")]
+    s += captioned("Table 10. Quick reference.", [
         ["Item", "Value"],
-        ["Proteins", "81 = 62 luminous + 19 controls; 10 families, 11 origins; 7 families with controls"],
-        ["Pairs aligned", "3,240; 1,650 unrelated: 20% identity, z = 0"],
-        ["Same family", "68% identity, z = 130"],
-        ["BLAST / motifs / peptides", "684 hits (cross-family only beetles); 4 patterns, none cross; 1,976 peptides, 2 shared"],
+        ["Dataset", "81 proteins = 62 glowing + 19 controls; 10 families, 11 origins; 7 with controls"],
+        ["Alignment", "3,240 pairs; unrelated: 20% identity, z = 0; same family: 68%, z = 130"],
+        ["Other sequence tests", "BLAST 684 hits (cross-family only beetles); 4 motifs, none shared; 2 of 1,976 peptides shared"],
         ["Clustering", "ARI 0.82; PC1 25%, PC2 19%"],
+        ["Pre-registration", "Git commit d2978e2"],
+        ["Aromaticity / GRAVY", "6 of 7, p 0.010 (Holm 0.021) / 6 of 7, p 0.55"],
+        ["Calibration", "4% false alarms (expected 5%)"],
+        ["Substrate", "8.2 vs 6.3, p 0.995 (210 sets)"],
+        ["Surface vs core", "surface p 0.0001; core p 0.70"],
         ["AlphaFold", "76 of 81 models; copepod median pLDDT 56"],
-        ["Pre-registration", "Commit d2978e2"],
-        ["Aromaticity (7 families)", "6/7; permutation p 0.010; Holm 0.021"],
-        ["GRAVY (7 families)", "6/7; p 0.55 (Oplophorus +3.7 SD)"],
-        ["Calibration", "4% false positives at the 5% level"],
-        ["Substrate test", "mean distance 8.2 vs null median 6.3; p 0.995 (210 sets)"],
-        ["Surface vs core", "exposed p 0.0001; buried p 0.70"],
-    ], [5, 12])
+    ], [4.5, 12.5])
     return s
 
 
 def run() -> None:
     doc = SimpleDocTemplate(str(OUT), pagesize=A4, leftMargin=2 * cm, rightMargin=2 * cm,
-                            topMargin=2 * cm, bottomMargin=2 * cm,
+                            topMargin=1.8 * cm, bottomMargin=2 * cm,
                             title="Presentation preparation guide", author="Luciferase project")
     doc.build(build(), onFirstPage=footer, onLaterPages=footer)
     print(f"wrote {OUT}")
